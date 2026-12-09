@@ -6,8 +6,14 @@
 
 \usepackage{fontspec}
 \usepackage{xeCJK}
-\setCJKmainfont{SimSun}
-\setCJKsansfont{Microsoft YaHei}
+% 自适应中文字体：本机有 SimSun/雅黑则用之；Overleaf(Linux) 上自动回退到内置 Noto
+\IfFontExistsTF{SimSun}{%
+  \setCJKmainfont{SimSun}%
+  \setCJKsansfont{Microsoft YaHei}%
+}{%
+  \setCJKmainfont{Noto Serif CJK SC}%
+  \setCJKsansfont{Noto Sans CJK SC}%
+}
 
 \usepackage{geometry}
 \geometry{left=0.9in, right=0.9in, top=0.85in, bottom=0.85in}
