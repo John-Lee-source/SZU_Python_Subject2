@@ -1,0 +1,238 @@
+% ============================================================
+%  深圳大学实验报告（Project 2 — Classifier Visualization）
+%  基于 Experiment-Report-Template-SZU 模板修改；编译：XeLaTeX
+% ============================================================
+\documentclass[a4paper,12pt]{article}
+
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKmainfont{SimSun}
+\setCJKsansfont{Microsoft YaHei}
+
+\usepackage{geometry}
+\geometry{left=0.9in, right=0.9in, top=0.85in, bottom=0.85in}
+\usepackage{longtable}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{verbatim}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+\usepackage{amsmath}
+
+\fancyhf{}
+\pagestyle{fancy}
+\fancyfoot[C]{\thepage}
+
+\begin{document}
+
+% ============ 封面 ============
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    \Huge{\textbf{深 \ 圳 \ 大 \ 学 \ 实 \ 验  \ 报 \ 告}}\\[1.2cm]
+    {\Large\textbf{课程名称}\quad\underline{\makebox[8cm][c]{Python程序设计}}}\\[0.5cm]
+{\Large\noindent\makebox[3.2cm][l]{\textbf{项目名称}}
+\underline{\makebox[8cm][c]{项目二：可视化}}}\\[0.5cm]
+{\Large\noindent\makebox[3.2cm][l]{\textbf{学 \quad \quad 院}}
+\underline{\makebox[8cm][c]{人工智能学院}}}\\[0.5cm]
+{\Large\noindent\makebox[3.2cm][l]{\textbf{专 \quad \quad 业}}
+\underline{\makebox[8cm][c]{}}}\\[0.5cm]
+{\Large\noindent\makebox[3.2cm][l]{\textbf{指导教师}}
+\underline{\makebox[8cm][c]{舒婷}}}\\[0.5cm]
+{\Large\noindent\makebox[3.2cm][l]{\textbf{报 \quad 告 \quad 人}}
+\underline{\makebox[3cm][c]{}}
+\hspace{0.5cm}\textbf{学号}
+\underline{\makebox[3cm][c]{}}}\\[0.5cm]
+{\Large\noindent\makebox[3.2cm][l]{\textbf{实验时间}}
+\underline{\makebox[8cm][c]{}}}\\[0.5cm]
+{\Large\noindent\makebox[3.2cm][l]{\textbf{提交时间}}
+\underline{\makebox[8cm][c]{}}}\\[1.2cm]
+    \vfill
+    \Large{\textbf{教务处制}}
+\end{titlepage}
+\newpage
+
+% ============ 正文 ============
+\section{任务目标（Objectives）}
+本项目要求使用 \textbf{Matplotlib}，将已拟合分类器在 Iris 数据集上的预测行为可视化，
+使"模型如何依据花瓣/花萼测量值做出物种判断"变得直观可见。Iris 数据集含 150 朵花、
+3 个物种（setosa、versicolor、virginica），每朵花有 4 个测量特征（单位 cm）：
+花萼长 $x_1$、花萼宽 $x_2$、花瓣长 $x_3$、花瓣宽 $x_4$。四个子任务：
+\begin{enumerate}
+    \item \textbf{Task 1 —— 对比至少两个分类器}：在二维花瓣特征 $(x_3,x_4)$ 上比较
+    两个分类器的预测区域与逐类概率图，并给出验证集结果；
+    \item \textbf{Task 2 —— 绘制三维决策边界}：在三维特征 $(x_2,x_3,x_4)$ 上画出二分类
+    （versicolor / virginica）模型满足 $P(\text{virginica})=0.5$ 的决策平面；
+    \item \textbf{Task 3 —— 绘制三维概率}：在同一三维空间中用探针网格展示 $P(\text{virginica})$；
+    \item \textbf{Task 4 —— 自选扩展}：选择"状态重放"方案，利用保存的逐 epoch 参数 $(W,b)$
+    回放决策区域的演化，并绘制训练/验证准确率曲线。
+\end{enumerate}
+评分构成为代码 30 分 + 报告 70 分。本报告围绕"任务与方法、可复现性、结果与证据、
+分析与反思"四条标准组织，并明确本人贡献。
+
+\section{方案概览（Overview）}
+\subsection{数据与评估设置}
+沿用 \texttt{main.py} 提供的统一流水线：取 $x_3,x_4$ 作为二维特征，采用
+\texttt{train\_test\_split(test\_size=0.3, stratify=y, random\_state=42)} 分层切分，
+得到 \textbf{105 条训练样本、45 条验证样本}；\texttt{StandardScaler} 仅在训练集上拟合，
+再用于验证集与探针网格。二维对比模型为逻辑回归（LR）与随机森林（RF）。
+
+\subsection{特征选择的依据}
+为回答"为何选 $x_3,x_4$ 而非 $x_1,x_2$"，本人额外绘制了四个特征的分类箱线图
+（图~\ref{fig:feat}）。可见 $x_2$（花萼宽）的三类箱体高度重叠，区分度最弱；
+而 $x_3$（花瓣长）与 $x_4$（花瓣宽）对 setosa 与另外两类分离清晰，
+仅在 versicolor / virginica 的尾部存在重叠。因此二维视图选 $(x_3,x_4)$，
+三维视图在此基础上补充 $x_2$ 以区分尾端两类。
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figs/feature_boxplots.png}
+    \caption{四个特征按物种的箱线图对比：$x_3,x_4$ 分离度更高（本人补充的分析图）。}
+    \label{fig:feat}
+\end{figure}
+
+\subsection{关键口径}
+二维模型在标准化空间训练；三维二分类模型 \texttt{model3} 直接用原始 cm 特征在
+100 朵非 setosa 花上拟合，其 $classes\_=[1,2]$（1=versicolor, 2=virginica）。
+概率列必须按 $classes\_$ 对齐：三分类时 virginica 为第 2 列，二分类时为第 1 列
+（见 \texttt{tasks.py} 中以 \texttt{list(model.classes\_).index(2)} 动态定位）。
+
+\section{实现要点（Implementations）}
+\begin{enumerate}
+    \item \texttt{plot\_regions}：用 \texttt{contourf} 填充离散预测区域（三级 BoundaryNorm +
+    蓝/橙/绿配色），再用 \texttt{scatter} 叠加 150 朵实测花，边缘描黑以对比
+    "观测类别"与"背景预测"是否一致；并在标签跳变处叠加细线勾勒边界。
+    \item \texttt{plot\_probabilities}：为每个类别画一个子图，取 \texttt{probabilities[...,k]}，
+    统一 $0$--$1$ 的 21 级色标与 colorbar，保证三张图可直接横向比较。
+    \item \texttt{plot\_boundary\_3d}：由 $s=w_2x_2+w_3x_3+w_4x_4+b=0$ 解出
+    $x_4=-(w_2x_2+w_3x_3+b)/w_4$，用 \texttt{plot\_surface}（alpha=0.35）画出平面，并叠加两类散点。
+    \item \texttt{plot\_probability\_3d}：在 $11\times15\times11=1815$ 个三维探针上取
+    $q=P(\text{virginica})$（\texttt{classes\_} 中的第 1 列），以固定 $0$--$1$ 色标上色，实测花朵用空心圈标出。
+    \item \texttt{replay.py}（Task 4）：复用与 \texttt{main.py} 相同的切分与 scaler，
+    对每个保存状态计算 $score=\text{scaler.transform}(probe)\,@\,W+b$、取 \texttt{argmax}
+    得到类别，在 4 个关键 epoch 上重绘决策区域，并统计各 epoch 的训练/验证准确率。
+\end{enumerate}
+代码将"拟合"与"绘图"分离：\texttt{main.py} 负责数据/模型，\texttt{tasks.py} 只负责绘图，
+便于独立验证与复用。\texttt{python main.py --completed} 严格模式可在任一绘图函数仍
+抛 \texttt{NotImplementedError} 时报错退出，本次运行 \texttt{Unfinished=0}。
+
+\section{结果（Results）}
+\subsection{Task 1：二维决策区域与概率}
+图~\ref{fig:reg} 给出两个分类器的预测区域。逻辑回归的边界是直线，随机森林的边界
+呈锯齿状局部起伏。在同一留出验证集（45 朵）上，LR 正确 41/45（\textbf{91.1\%}），
+RF 正确 43/45（\textbf{95.6\%}）。图~\ref{fig:prob} 为 LR 的逐类概率图，A 点
+$[5.0,1.2]$ 处 $P(\text{setosa})\approx0.01$、$P(\text{versicolor})\approx0.85$、
+$P(\text{virginica})\approx0.14$，与讲义一致。
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.46\linewidth]{figs/logistic_regions.png}\hfill
+    \includegraphics[width=0.46\linewidth]{figs/forest_regions.png}
+    \caption{Task 1：逻辑回归（左）与随机森林（右）的二维预测区域，实测花叠加其上。}
+    \label{fig:reg}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figs/logistic_probabilities.png}
+    \caption{Task 1：逻辑回归逐类概率图（setosa / versicolor / virginica），统一 0--1 色标。}
+    \label{fig:prob}
+\end{figure}
+
+\subsection{Task 2--3：三维边界与概率}
+图~\ref{fig:b3} 中灰色平面即 $P(\text{virginica})=0.5$ 的决策面：固定
+$x_2=3.0$、$x_3=5.0$ 时，平面在 $x_4\approx1.57$ cm 处穿过，正是两类概率相等的位置。
+图~\ref{fig:p3} 显示 $q=P(\text{virginica})$ 在三维空间的连续变化：沿 $x_3$ 增大、
+$x_4$ 增大的方向概率由紫（低）过渡到黄（高），平面两侧颜色对比清晰。
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.46\linewidth]{figs/boundary_3d.png}\hfill
+    \includegraphics[width=0.46\linewidth]{figs/probability_3d.png}
+    \caption{左：Task 2 三维 $P(\text{virginica})=0.5$ 决策平面；右：Task 3 三维概率探针。}
+    \label{fig:b3}
+    \label{fig:p3}
+\end{figure}
+
+\subsection{Task 4：状态重放}
+图~\ref{fig:replay} 为四个关键 epoch 的决策区域。epoch 0 时参数近零，预测几乎由偏置决定，
+区域分布混乱（验证准确率 26.7\%）；随着训练推进，边界逐步旋转、平移，
+到 epoch 300 时形成与 Task 1 逻辑回归几乎一致的清晰分区（91.1\%）。
+图~\ref{fig:curve} 显示训练/验证准确率随 epoch 上升并趋于平稳；最终训练 97.1\%、
+验证 91.1\%。\textbf{关键验证}：epoch 300 的验证准确率为 41/45（91.1\%），
+与 Task 1 中逻辑回归完全相同，说明保存的状态正是该线性模型，两个任务由此串联。
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/replay_snapshots.png}
+    \caption{Task 4：保存状态重放——四个关键 epoch 的预测区域演变（本人扩展）。}
+    \label{fig:replay}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figs/learning_curves.png}
+    \caption{Task 4：固定训练/验证行上的准确率曲线，关键 epoch 以竖虚线标出。}
+    \label{fig:curve}
+\end{figure}
+
+\section{分析与反思（Discussion）}
+\subsection{比较与解释}
+逻辑回归边界线性、可解释，验证准确率 91.1\%；随机森林边界局部起伏、非线性更强，
+准确率更高（95.6\%）。二者差异源于模型归纳偏置：线性模型假设两类可用一个超平面分开，
+而森林通过分片拟合捕捉局部结构。三维边界平面给出几何解释——$s=0$ 是一个平面，
+其法向量由 $(w_2,w_3,w_4)$ 决定，任一点到平面的有符号距离反映分类置信度。
+
+\subsection{重叠与误差}
+两类在 versicolor / virginica 尾部存在重叠：图~\ref{fig:reg} 中少数绿色点落入橙色
+预测区域、个别橙色点落入绿色区域，这是 LR 的 4 个验证错误的主要来源。
+RF 通过局部切分减少了这类错误，但也带来锯齿状边界，可能在样本稀疏处过拟合。
+
+\subsection{局限与改进}
+\begin{enumerate}
+    \item 二维概率图仅展示花瓣特征，未涵盖花萼维度，信息有限；可补充特征两两组合的面板。
+    \item 状态重放使用线性模型，无法表现随机森林的非线性边界演化；可作为后续扩展。
+    \item 验证集仅 45 朵，单次切分的准确率有波动，可改用交叉验证报告均值与方差。
+    \item 训练 97.1\% 与验证 91.1\% 存在约 6 个百分点差距，提示轻微过拟合，可加入正则化。
+\end{enumerate}
+
+\subsection{本人贡献}
+\begin{enumerate}
+    \item 独立完成 \texttt{tasks.py} 四个绘图函数，实现二维区域/概率与三维边界/概率可视化；
+    \item 主动设计并绘制特征箱线图（图~\ref{fig:feat}），用证据支撑 $(x_3,x_4)$ 的选择；
+    \item 实现 Task 4 状态重放扩展 \texttt{replay.py}：关键帧拼图、准确率曲线与 GIF 动画，并验证 epoch 300 与 Task 1 逻辑回归结果一致，把两个任务串联起来；
+    \item 将概率列按 \texttt{classes\_} 动态对齐，避免三分类/二分类列序混淆；
+    \item 编写 README 与本报告，保证环境、参数、步骤完整可复现。
+\end{enumerate}
+
+\subsection{项目仓库}
+完整代码、依赖清单、数据与真实提交记录见 GitHub：
+\url{https://github.com/John-Lee-source/SZU_Python_Subject2}
+
+% ============ 批阅页 ============
+\newpage
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[thick]
+    ($(current page.north west)+(2cm,-3cm)$)
+    rectangle ($(current page.south east)+(-2cm,3.5cm)$);
+\end{tikzpicture}
+\vspace{1cm}
+\noindent \textbf{指导教师批阅意见：}
+\vspace{6cm}\hfill
+\vspace{1cm}
+\noindent \textbf{成绩评定：}
+\vspace{2cm}\hfill
+\vspace{1cm}
+\noindent\hfill\textbf{指导教师签字：}\quad\quad\quad\quad\quad\\[0.5cm]
+\hfill\textbf{年}\quad\quad\textbf{月}\quad\quad\textbf{日}\quad
+\vspace{1cm}
+\noindent \textbf{备注：}
+\begin{tikzpicture}[remember picture, overlay]
+  \node[anchor=north west, inner sep=0pt, text width=\dimexpr\paperwidth-4cm\relax]
+    at ($(current page.south west)+(2cm,3.1cm)$) {
+    \begin{minipage}{\dimexpr\paperwidth-4cm\relax}
+      \small\noindent
+      \textbf{注：}\;1、报告内的项目或内容设置，可根据实际情况加以调整和补充。\\[0.2cm]
+      \phantom{\textbf{注：}\;}2、教师批改学生实验报告时间应在学生提交实验报告时间后 10 日内。
+    \end{minipage}};
+\end{tikzpicture}
+
+\end{document}
